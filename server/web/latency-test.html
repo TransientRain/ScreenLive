@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>端到端延迟测试</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0f14;color:#d6ffd6;font-family:ui-monospace,Consolas,monospace;overflow:hidden}
+  #wrap{display:flex;flex-direction:column;height:100%}
+  #clock{font-size:14vw;font-weight:700;text-align:center;letter-spacing:2px;line-height:1.15;padding:10px 0;text-shadow:0 0 18px #2f8}
+  #sub{text-align:center;font-size:2.6vw;color:#8fb;min-height:1.4em}
+  #v{flex:1;min-height:0;width:100%;object-fit:contain;background:#000;display:none}
+  #stat{position:fixed;left:10px;top:10px;color:#7f7;font-size:12px;background:#000a;padding:4px 8px;border-radius:5px;white-space:pre}
+  body.cam #v{display:none}
+  body.cam #sub{display:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="clock">--:--:--.---</div>
+  <div id="sub"></div>
+  <video id="v" autoplay muted playsinline></video>
+</div>
+<div id="stat"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const STREAM = q.get('stream') || 'http://127.0.0.1:8889/live/screen';
+const isCam = new URLSearchParams(location.search).has('cam');
+document.body.classList.toggle('cam', isCam);
+
+const clockEl = document.getElementById('clock');
+const subEl = document.getElementById('sub');
+const v = document.getElementById('v');
+const stat = document.getElementById('stat');
+
+function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+function tick() {
+  const d = new Date();
+  clockEl.textContent = pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + '.' + pad(d.getMilliseconds(), 3);
+  requestAnimationFrame(tick);
+}
+tick();
+
+if (isCam) {
+  // 手机端：全屏毫秒时钟，仅作为被摄目标
+  subEl.textContent = '';
+  stat.textContent = 'CAM 模式：用另一台设备的浏览器打开本页（不带 ?cam）观看并比对顶部的本机时钟';
+} else {
+  subEl.textContent = '上方是本机当前时间；下方画面里手机显示的时钟与之相差多少即端到端延迟';
+  v.style.display = 'block';
+  let pc = null, retryTimer = null, statsTimer = null;
+
+  function lowLatency(r) {
+    try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0; } catch (e) {}
+    try { if ('playoutDelayHint' in r) r.playoutDelayHint = 0; } catch (e) {}
+  }
+  function scheduleRetry(ms) { if (retryTimer) return; retryTimer = setTimeout(() => { retryTimer = null; connect(); }, ms); }
+
+  function startStats(p) {
+    clearInterval(statsTimer);
+    statsTimer = setInterval(async () => {
+      if (p !== pc) { clearInterval(statsTimer); return; }
+      try {
+        const r = await p.getStats();
+        let line = '';
+        r.forEach(s => {
+          if (s.type === 'inbound-rtp' && s.kind === 'video') {
+            const jb = s.jitterBufferEmittedCount ? (s.jitterBufferDelay / s.jitterBufferEmittedCount * 1000) : 0;
+            line = `${s.frameWidth || '?'}x${s.frameHeight || '?'} ${Math.round(s.framesPerSecond || 0)}fps 缓冲${jb.toFixed(0)}ms 丢帧${s.framesDropped || 0}`;
+          }
+        });
+        if (p.connectionState === 'connected') stat.textContent = line || 'connected';
+      } catch (e) {}
+    }, 1000);
+  }
+
+  async function connect() {
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    clearInterval(statsTimer);
+    stat.textContent = 'connecting…';
+    const p = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
+    pc = p;
+    p.addTransceiver('video', { direction: 'recvonly' });
+    p.ontrack = (e) => {
+      if (p !== pc) return;
+      lowLatency(e.receiver);
+      v.srcObject = e.streams[0] || new MediaStream([e.track]);
+      v.play().catch(() => {});
+    };
+    p.onconnectionstatechange = () => {
+      if (p !== pc) return;
+      if (p.connectionState === 'failed' || p.connectionState === 'disconnected') scheduleRetry(1200);
+    };
+    try {
+      const offer = await p.createOffer();
+      await p.setLocalDescription(offer);
+      const res = await fetch(STREAM + '/whep', { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: offer.sdp });
+      if (p !== pc) return;
+      if (!res.ok) { stat.textContent = 'WHEP ' + res.status + '，2 秒后重试…'; scheduleRetry(2000); return; }
+      const answer = await res.text();
+      if (p !== pc) return;
+      await p.setRemoteDescription({ type: 'answer', sdp: answer });
+      p.getReceivers().forEach(lowLatency);
+      startStats(p);
+    } catch (err) {
+      if (p === pc) { stat.textContent = 'err ' + err.message + '，2 秒后重试…'; scheduleRetry(2000); }
+    }
+  }
+  connect();
+}
+</script>
+</body>
+</html>

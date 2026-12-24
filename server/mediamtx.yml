@@ -1,0 +1,31 @@
+logLevel: info
+# 600s（不能写 0 / 0s：该 MediaMTX 版本强制要求大于零，纯数字 0 还会报 json unmarshal 错误）。
+# 原因：screenrecord 在屏幕静止时不产生新帧，RTMP 连接会有一段时间没有任何数据，默认 10s 读超时会把推流踢掉，
+# 网页表现就是 "stream not found, retrying in some seconds"。600s 远大于手机端单轮 180s，静止期间不会被踢。
+# 手机端为纯视频（无音频轨），只推画面。
+readTimeout: 600s
+writeTimeout: 600s
+
+rtmp: yes
+rtmpAddress: :1935
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigins: ["*"]
+webrtcLocalUDPAddress: :8189
+# WebRTC ICE 候选配置：
+# - 普通公网云主机（网卡直接绑定公网 IP）：webrtcIPsFromInterfaces: yes 即可。
+# - NAT 云机（网卡只有 10.x 等内网地址）：浏览器会收到内网候选导致一直转圈/黑屏，
+#   此时把 webrtcIPsFromInterfaces 改为 no，并在 webrtcAdditionalHosts 填入服务器的公网 IP 或域名：
+#     webrtcAdditionalHosts: ["203.0.113.10"]
+webrtcIPsFromInterfaces: yes
+webrtcAdditionalHosts: []
+webrtcICEServers2: []
+
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsAlwaysRemux: yes
+
+paths:
+  all_others:
