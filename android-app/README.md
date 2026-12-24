@@ -11,7 +11,7 @@
 ### 方式 A：Android Studio
 
 1. Android Studio → Open → 选择本目录 `android-app/`。
-2. 仓库不含 `gradle-wrapper.jar`（二进制未提交）；首次同步若提示缺少 wrapper，请在 Settings → Build, Execution, Deployment → Build Tools → Gradle 选择 **Use Gradle from: Specified location** 并指向本机 Gradle 9.9.4，或先在终端执行 `gradle wrapper --gradle-version 9.9.4` 生成 wrapper 后重新同步。
+2. 若首次同步提示缺少 `gradle-wrapper.jar`，请在 Settings → Build, Execution, Deployment → Build Tools → Gradle 选择 **Use Gradle from: Specified location** 并指向本机 Gradle 9.9.4，或先在终端执行 `gradle wrapper --gradle-version 9.9.4` 生成 wrapper 后重新同步。
 3. 配置好 SDK 后 Sync，再 Run ▶ 安装到手机；或 Build → Build APK(s)。
 
 ### 方式 B：命令行

@@ -59,7 +59,7 @@ screen-live/
 └── android-app/
     ├── README.md                App 使用与开发说明
     ├── build.gradle / settings.gradle / gradle.properties
-    ├── gradle/                  Gradle 配置（仓库不含 gradle-wrapper.jar，见构建说明）
+    ├── gradle/                  Gradle wrapper 配置与脚本
     └── app/src/main/
         ├── AndroidManifest.xml
         └── java/com/screenlive/app/
@@ -103,7 +103,7 @@ NAT 型云主机（网卡只有内网地址）需要在 `server/mediamtx.yml` �
 
 - **方式 C**：推送到 GitHub 后，在 Actions 中运行 `Build debug APK`，下载 `ScreenLive-debug-apk` 构件。
 
-> 仓库不包含 `gradle-wrapper.jar` 二进制与 APK，需按上面方式自行构建；也可以在本机执行一次 `gradle wrapper --gradle-version 9.9.4` 生成 wrapper 后用 `./gradlew assembleDebug`。
+> APK 不随仓库提交，按上面任一方式构建。若克隆后提示缺少 `gradle-wrapper.jar`，在本机执行一次 `gradle wrapper --gradle-version 9.9.4` 生成后即可使用 `./gradlew assembleDebug`。
 
 打开 App：
 
