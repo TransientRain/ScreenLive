@@ -265,7 +265,7 @@ public final class MainActivity extends Activity {
         cbAdaptive.setTextSize(13);
         cbAdaptive.setPadding(0, dp(8), 0, 0);
         advBox.addView(cbAdaptive);
-        Button btnSave = mkSmallButton("保存设置", 0xFF0E5A6B, 0xFFE6FBFF);
+        Button btnSave = mkButton("保存设置", 0xFF0E5A6B, 0xFFE6FBFF, 46, true);
         btnSave.setOnClickListener(v -> onSaveSettings());
         advBox.addView(btnSave);
         content.addView(advBox);
